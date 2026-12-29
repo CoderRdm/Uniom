@@ -33,7 +33,7 @@ export default function DashboardPage() {
   const fetchAll = useCallback(async () => {
     try {
       const [sumRes, alertRes, userRes, timeRes] = await Promise.all([
-        api.get("/stats/summary"),
+        api.get("/alerts/stats/summary"),
         api.get("/alerts?limit=5&status=open"),
         api.get("/users?limit=5&sort=risk"),
         api.get("/stats/timeline"),
