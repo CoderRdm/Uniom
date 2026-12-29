@@ -1,352 +1,257 @@
-# 🛡️ ThreatWatch — AI Insider Threat Early Warning System
-### Complete Project · Sessions 1 + 2 Merged
+<div align="center">
 
----
+# 🛡️ ThreatWatch
 
-## 📁 COMPLETE FOLDER STRUCTURE
+**An early-warning system for insider threats.**
 
+Every action a user takes gets a risk score from 0 to 100, a plain-English reason, and, if it looks dangerous, an alert on the analyst's screen the moment it happens.
+
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-Isolation%20Forest-F7931E?logo=scikitlearn&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
+
+[Features](#features) · [How scoring works](#how-scoring-works) · [Run it](#run-it) · [Demo script](#two-minute-demo) · [API](#api) · [Known issues](#known-issues)
+
+<img src="docs/dashboard.webp" alt="ThreatWatch dashboard with stat cards, open alerts, highest risk users and a risk timeline" width="100%">
+
+</div>
+
+## The problem
+
+Firewalls watch the outside. An insider already has a login. When someone in Engineering downloads 980 MB of financial records at 2 AM, every permission check passes; only the *pattern* is wrong.
+
+ThreatWatch looks at the pattern. It combines fixed security rules, which are predictable and easy to defend, with an anomaly-detection model, which reacts to combinations nobody wrote a rule for.
+
+## Features
+
+### 📊 Threat dashboard
+
+Users tracked, open alerts, high-risk users, the latest incidents, and average risk by hour of the day against the alert threshold. It refreshes every 6 seconds. *(Pictured above.)*
+
+### 🚨 Live alerts
+
+<img src="docs/live-alert.webp" alt="Two live alert pop-ups, one HIGH and one CRITICAL" width="45%" align="right">
+
+An event scoring **65 or more** opens an alert and is pushed to every open dashboard over a WebSocket, with no page refresh.
+
+The pop-up shows who, what and how risky, colour-coded by severity, and dismisses itself after five seconds. If the connection drops, the dashboard reconnects by itself.
+
+<br clear="right">
+
+### ⚡ Log simulator
+
+Pick a scenario or edit the JSON, submit it, and see the score, the severity and the reasoning.
+
+<img src="docs/simulate.webp" alt="Log simulator showing a mass download scored 84.4, CRITICAL, with its explanation" width="100%">
+
+### 🔔 Alert workflow
+
+Each alert carries its explanation and moves from **Open** to **Acknowledged** to **Resolved**.
+
+<img src="docs/alerts.webp" alt="Alert management page with ACK and RESOLVE buttons" width="100%">
+
+### 👥 User risk monitor
+
+Everyone ranked by current risk, with search and severity filters.
+
+<img src="docs/users.webp" alt="User list sorted by risk score" width="100%">
+
+### 🔍 User profile
+
+A risk gauge, the trend over the last 20 events, and the activity behind it. One spike in a calm line is exactly what an analyst is looking for.
+
+<img src="docs/user-detail.webp" alt="Profile of dave.wilson with a risk gauge of 84 and a single spike in the trend" width="100%">
+
+### 🔐 Sign-in and roles
+
+Passwords are hashed with bcrypt and sessions use JWTs. Any signed-in user can work with alerts; only an **admin** can retrain the model.
+
+## How scoring works
+
+```mermaid
+flowchart LR
+    A[Activity log] --> B[8 features]
+    B --> C[Rule score<br/>0 to 100]
+    B --> D[Isolation Forest<br/>0 to 100]
+    C --> E((50 / 50))
+    D --> E
+    E --> F[Risk score,<br/>level and reason]
+    F --> G[(MongoDB)]
+    F -->|65 or more| H[Open alert]
+    H --> I[WebSocket push<br/>to dashboards]
 ```
-threatwatch/
-├── run.sh                          ← one-command local startup
-├── docker-compose.yml              ← Docker alternative
-│
-├── backend/
-│   ├── .env                        ← config (ready to use)
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── app/
-│   │   ├── main.py                 ← FastAPI app entry point
-│   │   ├── api/
-│   │   │   ├── auth.py             ← POST /auth/login
-│   │   │   ├── logs.py             ← POST /log (ingest + score + alert)
-│   │   │   ├── users.py            ← GET /users, GET /users/{id}
-│   │   │   ├── alerts.py           ← GET /alerts, PATCH ack/resolve
-│   │   │   ├── stats.py            ← GET /stats/timeline
-│   │   │   ├── ml.py               ← POST /ml/retrain (admin)
-│   │   │   └── websocket.py        ← WS /ws/alerts (real-time push)
-│   │   ├── core/
-│   │   │   ├── auth.py             ← JWT create/verify
-│   │   │   └── config.py           ← settings from .env
-│   │   ├── db/
-│   │   │   ├── database.py         ← Motor async MongoDB client
-│   │   │   └── schemas.py          ← Pydantic models
-│   │   └── ml/
-│   │       └── ml_engine.py        ← Isolation Forest + rule hybrid
-│   └── scripts/
-│       └── seed_data.py            ← generate data + train model
-│
-└── frontend/
-    ├── Dockerfile
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    ├── tailwind.config.js
-    └── src/
-        ├── App.jsx                 ← routes + auth guard
-        ├── main.jsx
-        ├── index.css               ← dark cyber theme
-        ├── components/
-        │   ├── Sidebar.jsx         ← navigation
-        │   ├── RiskBadge.jsx       ← CRITICAL/HIGH/MEDIUM/LOW badge
-        │   ├── ScoreGauge.jsx      ← circular SVG score ring
-        │   ├── StatCard.jsx        ← dashboard stat card
-        │   ├── Skeleton.jsx        ← shimmer loading placeholders
-        │   └── ToastNotification.jsx ← live WebSocket alert toasts
-        ├── hooks/
-        │   ├── useAuth.jsx         ← login/logout context
-        │   └── usePolling.js       ← auto-refresh hook
-        ├── utils/
-        │   ├── api.js              ← Axios + JWT interceptors
-        │   └── risk.js             ← risk level helpers
-        └── pages/
-            ├── LoginPage.jsx
-            ├── DashboardPage.jsx   ← overview + 24h chart + live alerts
-            ├── UsersPage.jsx       ← user risk table + filters
-            ├── UserDetailPage.jsx  ← per-user trend + activity log
-            ├── AlertsPage.jsx      ← alert management (ACK/Resolve)
-            └── SimulatePage.jsx    ← live log injection demo
+
+**1. Features.** Hour, weekend, bytes transferred, suspicious hour, high-risk action, sensitive resource, IP digit diversity and action type.
+
+**2. Rules.** Points add up, capped at 100:
+
+| Signal | Points |
+|---|---:|
+| Between 10 PM and 6 AM (UTC) | +30 |
+| `DELETE`, `DOWNLOAD`, `EXECUTE` or `MODIFY` | +25 |
+| Path under `/admin`, `/hr`, `/finance`, `/confidential` or `/secrets` | +20 |
+| More than 100 MB moved | +15 |
+| Weekend | +10 |
+
+**3. Model.** An Isolation Forest (200 trees, 8% contamination) isolates unusual points with random splits: the fewer splits an event needs, the stranger it is. Its output is scaled to 0–100.
+
+**4. Fusion.** `final = 0.5 × rules + 0.5 × model`
+
+| Level | Score |
+|---|---|
+| 🔴 CRITICAL | 80 and above |
+| 🟠 HIGH | 65 to 79 |
+| 🟡 MEDIUM | 40 to 64 |
+| 🟢 LOW | below 40 |
+
+**A worked example**, the 2 AM download above:
+
+```text
+Rules    30 (hour) + 25 (download) + 20 (confidential) + 15 (980 MB)  =  90
+Model                                                                 ≈  79
+Final    0.5 × 90 + 0.5 × 79                                          ≈  84   CRITICAL
 ```
 
----
+The reason text is assembled from the signals that fired. No language model is involved, so the same event always gets the same explanation, and nothing leaves your server.
 
-## 🚀 HOW TO RUN ON YOUR PC — STEP BY STEP
+## Architecture
 
-### Prerequisites — Install These First
-
-| Tool | Download | Check if installed |
-|------|----------|--------------------|
-| Python 3.10+ | https://python.org/downloads | `python --version` |
-| Node.js 18+ | https://nodejs.org | `node --version` |
-| MongoDB 7 | https://www.mongodb.com/try/download/community | `mongod --version` |
-| Git (optional) | https://git-scm.com | `git --version` |
-
----
-
-### OPTION A — Run Locally (Recommended for development)
-
-Open **3 separate terminal windows**.
-
----
-
-#### TERMINAL 1 — Start MongoDB
-
-**Windows:**
+```mermaid
+flowchart TB
+    subgraph Browser
+        UI[React dashboard]
+    end
+    subgraph API[FastAPI server]
+        AUTH[Login and roles]
+        LOG[Log ingestion]
+        ML[Scoring engine]
+        WS[WebSocket hub]
+    end
+    DB[(MongoDB<br/>users, logs, alerts)]
+    UI -->|REST with JWT| AUTH
+    UI -->|REST with JWT| LOG
+    LOG --> ML
+    LOG --> DB
+    AUTH --> DB
+    LOG --> WS
+    WS -->|live alerts| UI
 ```
-"C:\Program Files\MongoDB\Server\7.0\bin\mongod.exe" --dbpath C:\data\db
-```
-*(Create the folder `C:\data\db` first if it doesn't exist)*
 
-**Mac:**
+```text
+backend/
+  app/api/          one file per route group, plus the WebSocket hub
+  app/core/         settings, JWT and role checks
+  app/db/           MongoDB client and request models
+  app/ml/           scoring engine and the trained model
+  scripts/          sample data and first training run
+frontend/src/
+  pages/            Login, Dashboard, Users, User detail, Alerts, Simulate
+  components/       sidebar, gauge, badges, toasts, loading skeletons
+  hooks/            sign-in state and polling
+```
+
+## Run it
+
+You need **Python 3.11**, **Node 18+** and **MongoDB** running on port 27017.
+
+**1. Backend**
+
 ```bash
-brew services start mongodb-community
-# OR
-mongod --config /usr/local/etc/mongod.conf
-```
-
-**Linux:**
-```bash
-sudo systemctl start mongod
-# OR
-mongod --dbpath /var/lib/mongodb
-```
-
-You should see: `"Waiting for connections on port 27017"`
-
----
-
-#### TERMINAL 2 — Backend Setup & Run
-
-```bash
-# 1. Go into the backend folder
-cd threatwatch/backend
-
-# 2. Create a Python virtual environment
-python -m venv venv
-
-# 3. Activate it
-#    Windows:
-venv\Scripts\activate
-#    Mac/Linux:
-source venv/bin/activate
-
-# 4. Install dependencies
+cd backend
+python3.11 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-# 5. Seed the database + train the ML model  ← RUN ONCE ONLY
-python -m scripts.seed_data
-
-# You should see:
-#   🌱 Seeding users...        ✅ 8 users created
-#   🌱 Generating synthetic logs... ✅ ~1800 logs inserted
-#   🌱 Generating sample alerts...  ✅ N alerts created
-#   🤖 Training Isolation Forest model... ✅ Model trained
-#   ✅ Seed complete!
-
-# 6. Start the API server
+python -m scripts.seed_data       # once: 8 users, about 1,700 logs, sample alerts
 uvicorn app.main:app --reload --port 8000
 ```
 
-You should see: `Uvicorn running on http://0.0.0.0:8000`
-
-> **Test it:** Open http://localhost:8000/docs in your browser — you should see the Swagger API docs.
-
----
-
-#### TERMINAL 3 — Frontend Setup & Run
+**2. Frontend**, in a second terminal
 
 ```bash
-# 1. Go into the frontend folder
-cd threatwatch/frontend
-
-# 2. Install Node packages
+cd frontend
 npm install
-
-# 3. Start the dev server
 npm run dev
 ```
 
-You should see: `Local: http://localhost:3000`
-
-> **Open:** http://localhost:3000 in your browser
-
----
-
-#### Login Credentials
+**3.** Open **http://localhost:3000** and sign in:
 
 | Username | Password | Role |
-|----------|----------|------|
-| `admin` | `admin123` | Admin (can retrain model) |
+|---|---|---|
+| `admin` | `admin123` | Admin |
 | `analyst` | `analyst123` | Employee |
 
----
+Once both are installed, `./run.sh` starts them together.
 
-### OPTION B — Run with Docker (one command)
+### Settings
 
-Requires Docker Desktop: https://www.docker.com/products/docker-desktop/
+`backend/.env`:
 
-```bash
-cd threatwatch
+| Variable | Default | Purpose |
+|---|---|---|
+| `MONGODB_URL` | `mongodb://localhost:27017` | Database address |
+| `DATABASE_NAME` | `threatwatch` | Database name |
+| `JWT_SECRET` | placeholder | Signs sessions. **Replace it anywhere but your own machine** |
+| `JWT_EXPIRE_MINUTES` | `480` | Session length |
 
-# Build and start everything
-docker-compose up --build
+## Two-minute demo
 
-# First time only — seed the database (in a new terminal)
-docker exec threatwatch-backend python -m scripts.seed_data
+1. Sign in as `admin` and keep the **dashboard** open in one tab.
+2. In a second tab, open **Simulate**, choose **Mass Download at 2AM** and submit. It scores about 84.
+3. Go back to the first tab: the alert has already arrived.
+4. Submit **Sensitive File Read** and compare the two explanations.
+5. On **Simulate**, press **Retrain Model** to refit on every stored log.
+6. Sign in as `analyst`: the retrain panel is gone, and the API refuses the call with a 403.
 
-# Open browser
-# http://localhost:3000  → Dashboard
-# http://localhost:8000/docs → API
-```
+Presets that use the current time can score differently through the day, because night hours add risk.
 
-To stop:
-```bash
-docker-compose down
-```
+## API
 
----
+Interactive docs are at `http://localhost:8000/docs`.
 
-## 🧪 HOW TO DEMO THE PROJECT
-
-### 1. Basic Demo Flow
-
-1. Open http://localhost:3000 and login as `admin`
-2. You land on the **Dashboard** — see stat cards, top risk users, 24h chart
-3. Click **Users** in sidebar → see all 8 users sorted by risk score
-4. Click any user → see their risk gauge, anomaly flags, score trend chart, activity log
-5. Click **Alerts** → see open alerts, click ACK or RESOLVE buttons
-6. Click **Simulate** → this is your live demo tool
-
-### 2. Live Demo — Trigger an Alert in Real Time
-
-1. Go to **Simulate** page
-2. Click the preset **"🚨 Mass Download at 2AM"**
-3. Click **SUBMIT LOG**
-4. Watch the risk score appear instantly (should be 70-95)
-5. Switch to **Alerts** tab — a new alert appears
-6. Switch to **Dashboard** — alert count incremented, toast notification appears (if WebSocket connected)
-
-### 3. Show the AI Explanation
-
-After submitting any log, the response shows:
-
-```
-🤖 AI Explanation: HIGH risk score 78/100.
-Triggered by: activity at suspicious hour (02:00);
-high-risk action type detected; access to sensitive resource.
-Rule score: 75, ML anomaly score: 81.
-```
-
-This is your **GenAI Explainability** feature — great for judges!
-
-### 4. Admin Feature — Retrain Model
-
-1. Login as `admin`
-2. Go to **Simulate** page
-3. Scroll down to the **"Retrain Model"** button (admin only)
-4. Click it → ML model retrains on all current logs
-5. Shows: `"Model retrained on N samples"`
-
----
-
-## 🔌 API ENDPOINTS REFERENCE
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/auth/login` | Get JWT token |
-| POST | `/log` | Ingest activity log + get risk score |
-| GET | `/users` | List all users with risk scores |
-| GET | `/users/{id}` | Single user + activity trend |
-| GET | `/alerts` | List alerts (filter by status) |
-| PATCH | `/alerts/{id}/ack` | Acknowledge alert |
-| PATCH | `/alerts/{id}/resolve` | Resolve alert |
-| GET | `/stats/timeline` | 24h hourly risk chart data |
-| POST | `/ml/retrain` | Retrain ML model (admin) |
-| GET | `/ml/status` | Model info |
-| WS | `/ws/alerts` | WebSocket for live alert push |
-| GET | `/health` | Health check |
-
-Full interactive docs: http://localhost:8000/docs
-
----
-
-## 🐛 TROUBLESHOOTING
-
-### "Connection refused" on MongoDB
-```bash
-# Check if MongoDB is running
-mongod --version        # should print version
-# Mac: brew services list | grep mongodb
-# Linux: sudo systemctl status mongod
-```
-
-### "Module not found" errors in Python
-```bash
-# Make sure venv is activated (you should see (venv) in terminal)
-source venv/bin/activate   # Mac/Linux
-venv\Scripts\activate      # Windows
-pip install -r requirements.txt
-```
-
-### Frontend shows blank page / API errors
-```bash
-# Make sure backend is running on port 8000
-curl http://localhost:8000/health
-# Should return: {"status":"ok","service":"ThreatWatch API v2"}
-```
-
-### "Model not found — running rule-only mode"
-```bash
-# You forgot to run seed_data. Go to backend folder and run:
-python -m scripts.seed_data
-```
-
-### Port already in use
-```bash
-# Kill process on port 8000
-lsof -i :8000 | grep LISTEN | awk '{print $2}' | xargs kill  # Mac/Linux
-# Windows: netstat -ano | findstr :8000  → then taskkill /PID <pid> /F
-```
-
-### npm install fails
-```bash
-# Try clearing cache
-npm cache clean --force
-npm install
-```
-
----
-
-## 📊 WHAT THE JUDGES WILL SEE
-
-| Feature | Where to Show |
-|---------|--------------|
-| ML anomaly detection (Isolation Forest) | Simulate → submit a log → show score |
-| Rule-based hybrid scoring | Show the AI explanation text |
-| Real-time alerts (WebSocket) | Submit high-risk log → watch toast appear |
-| User risk profiles | Users page → click a user |
-| 24h risk timeline chart | Dashboard bottom section |
-| Alert lifecycle management | Alerts page → ACK → Resolve |
-| Role-based access | Login as admin vs analyst |
-| Model retrain on demand | Simulate page (admin) |
-| Dark cyber UI | First impression on login |
-
----
-
-## ⚡ QUICK COMMANDS CHEAT SHEET
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/auth/login` | Returns a JWT |
+| `POST` | `/log` | Scores and stores an event, and alerts if needed |
+| `GET` | `/log/history/{user_id}` | A user's recent events |
+| `GET` | `/users` | Users ranked by risk |
+| `GET` | `/users/{user_id}` | One user and their recent trend |
+| `GET` | `/alerts?status=open` | `open`, `acknowledged`, `resolved` or `all` |
+| `PATCH` | `/alerts/{id}/ack` | Acknowledge an alert |
+| `PATCH` | `/alerts/{id}/resolve` | Resolve an alert |
+| `GET` | `/alerts/stats/summary` | Dashboard counters |
+| `GET` | `/stats/timeline` | Average risk by hour of the day |
+| `POST` | `/ml/retrain` | Retrain the model (admin) |
+| `GET` | `/ml/status` | Model details (admin) |
+| `WS` | `/ws/alerts` | Live alert stream |
 
 ```bash
-# Start everything (after first-time setup)
-cd threatwatch
-# Terminal 1: mongod
-# Terminal 2:
-cd backend && source venv/bin/activate && uvicorn app.main:app --reload --port 8000
-# Terminal 3:
-cd frontend && npm run dev
-
-# Re-seed database (if you want fresh data)
-cd backend && python -m scripts.seed_data
-
-# Docker (if you prefer)
-docker-compose up --build
-docker exec threatwatch-backend python -m scripts.seed_data
+curl -X POST http://localhost:8000/log \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"user_id":"u006","username":"dave.wilson","action":"DOWNLOAD",
+       "resource":"/confidential/financial-records","ip_address":"10.0.0.99",
+       "bytes_transferred":980000000,"timestamp":"2026-12-29T02:14:00+00:00"}'
 ```
+
+## Known issues
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Sign-in fails under `docker-compose` | The frontend container serves static files and does not forward `/api` | Put a proxy such as nginx in front |
+| Retraining changes nothing until a restart | `/ml/retrain` and `/log` each hold their own copy of the model | Share one engine |
+
+## Scope and limits
+
+This is a prototype, and its data is synthetic.
+
+- The model is trained on generated logs, so there is no measured accuracy on real incidents.
+- A user's risk is the score of their **latest** event, so one normal action lowers it again.
+- "Events (24h)" and the timeline currently cover all stored logs, not the last 24 hours.
+- The threshold of 65 is fixed in code; `RISK_THRESHOLD` in `.env` is not read yet.
+- Before any real use: replace the JWT secret and demo accounts, and require sign-in on the WebSocket, which is open today.
+
+## Credits
+
+Built by **Ansh Pachauri** ([@AnshPachauri](https://github.com/AnshPachauri)) and **Ridam** ([@CoderRdm](https://github.com/CoderRdm)).

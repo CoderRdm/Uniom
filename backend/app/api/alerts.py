@@ -23,8 +23,6 @@ async def list_alerts(
         .limit(limit)
         .to_list(length=limit)
     )
-    for a in alerts:
-        a.pop("_id", None)
     # Return both formats for compatibility
     return {"alerts": alerts, "total": len(alerts)}
 
